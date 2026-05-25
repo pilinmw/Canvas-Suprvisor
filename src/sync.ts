@@ -1,9 +1,10 @@
 import { fetchCanvasTasks } from "./canvas";
 import { fetchEmailTasks } from "./email";
 import type { SyncResult } from "./models";
+import { runNotifications } from "./notifications";
 import { markSynced, upsertTasks } from "./store";
 
-export async function runSync(): Promise<SyncResult[]> {
+export async function runSync(): Promise<{ sync: SyncResult[]; notifications: Awaited<ReturnType<typeof runNotifications>> }> {
   const jobs = [fetchCanvasTasks(), fetchEmailTasks()];
   const settled = await Promise.allSettled(jobs);
   const results: SyncResult[] = [];
@@ -24,5 +25,6 @@ export async function runSync(): Promise<SyncResult[]> {
   }
 
   await markSynced();
-  return results;
+  const notifications = await runNotifications();
+  return { sync: results, notifications };
 }

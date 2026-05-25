@@ -32,12 +32,41 @@ export type IncomingTask = {
 export type StoreData = {
   tasks: Task[];
   lastSyncAt?: string;
+  notifications?: Record<string, NotificationRecord>;
 };
 
 export type SyncResult = {
   source: TaskSource;
   fetched: number;
   upserted: number;
+  skipped?: boolean;
+  error?: string;
+};
+
+export type NotificationEventType = "new-task" | "due-soon" | "overdue";
+
+export type NotificationRecord = {
+  key: string;
+  taskId: string;
+  eventType: NotificationEventType;
+  channel: string;
+  sentAt: string;
+};
+
+export type NotificationEvent = {
+  key: string;
+  task: Task;
+  eventType: NotificationEventType;
+  title: string;
+  message: string;
+  dueAt?: string;
+  remainingHours?: number;
+};
+
+export type NotificationResult = {
+  channel: string;
+  attempted: number;
+  sent: number;
   skipped?: boolean;
   error?: string;
 };

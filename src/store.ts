@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { config } from "./config";
-import type { IncomingTask, StoreData, Task, TaskStatus } from "./models";
+import type { IncomingTask, NotificationEventType, StoreData, Task, TaskStatus } from "./models";
 import { calculatePriority, sortTasks } from "./priority";
 
 const dataPath = resolve(config.dataFile);
@@ -18,11 +18,12 @@ export async function readStore(): Promise<StoreData> {
     const data = JSON.parse(raw) as StoreData;
     return {
       tasks: sortTasks(data.tasks ?? []),
-      lastSyncAt: data.lastSyncAt
+      lastSyncAt: data.lastSyncAt,
+      notifications: data.notifications ?? {}
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return { tasks: [] };
+      return { tasks: [], notifications: {} };
     }
     throw error;
   }
@@ -65,13 +66,39 @@ export async function upsertTasks(incoming: IncomingTask[]) {
   }
 
   const tasks = sortTasks([...byKey.values()]);
-  await writeStore({ tasks, lastSyncAt: data.lastSyncAt });
+  await writeStore({ tasks, lastSyncAt: data.lastSyncAt, notifications: data.notifications ?? {} });
   return upserted;
 }
 
 export async function markSynced() {
   const data = await readStore();
   await writeStore({ ...data, lastSyncAt: new Date().toISOString() });
+}
+
+export async function getNotificationKeys() {
+  const data = await readStore();
+  return new Set(Object.keys(data.notifications ?? {}));
+}
+
+export async function markNotificationsSent(
+  records: Array<{ key: string; taskId: string; eventType: NotificationEventType; channel: string }>
+) {
+  if (records.length === 0) return;
+  const data = await readStore();
+  const sentAt = new Date().toISOString();
+  const notifications = { ...(data.notifications ?? {}) };
+
+  for (const record of records) {
+    notifications[record.key] = {
+      key: record.key,
+      taskId: record.taskId,
+      eventType: record.eventType,
+      channel: record.channel,
+      sentAt
+    };
+  }
+
+  await writeStore({ ...data, notifications });
 }
 
 export async function updateTask(id: string, patch: Partial<Pick<Task, "status" | "reminderAt">>) {

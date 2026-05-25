@@ -6,6 +6,30 @@ const booleanString = z
   .optional()
   .transform((value) => value === "true");
 
+const csvString = z
+  .string()
+  .optional()
+  .transform((value) =>
+    value
+      ? value
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : []
+  );
+
+const numberCsvString = z
+  .string()
+  .optional()
+  .transform((value) =>
+    value
+      ? value
+          .split(",")
+          .map((item) => Number(item.trim()))
+          .filter((item) => Number.isFinite(item) && item > 0)
+      : [24, 6, 1]
+  );
+
 const configSchema = z.object({
   port: z.coerce.number().default(8787),
   appBaseUrl: z.string().url().default("http://localhost:8787"),
@@ -25,6 +49,28 @@ const configSchema = z.object({
     password: z.string().optional(),
     lookbackDays: z.coerce.number().default(21),
     onlyUnseen: booleanString.default(false)
+  }),
+  notifications: z.object({
+    enabled: booleanString.default(false),
+    notifyNewTasks: booleanString.default(true),
+    notifyOverdue: booleanString.default(true),
+    reminderThresholdHours: numberCsvString.default([24, 6, 1]),
+    appUrl: z.string().url().default("http://localhost:5173")
+  }),
+  smtp: z.object({
+    enabled: booleanString.default(false),
+    host: z.string().optional(),
+    port: z.coerce.number().default(587),
+    secure: booleanString.default(false),
+    user: z.string().optional(),
+    password: z.string().optional(),
+    from: z.string().optional(),
+    to: csvString.default([])
+  }),
+  webhooks: z.object({
+    enabled: booleanString.default(false),
+    urls: csvString.default([]),
+    secret: z.string().optional()
   })
 });
 
@@ -47,6 +93,28 @@ export const config = configSchema.parse({
     password: process.env.IMAP_PASSWORD,
     lookbackDays: process.env.EMAIL_LOOKBACK_DAYS,
     onlyUnseen: process.env.EMAIL_ONLY_UNSEEN
+  },
+  notifications: {
+    enabled: process.env.NOTIFICATIONS_ENABLED,
+    notifyNewTasks: process.env.NOTIFY_NEW_TASKS,
+    notifyOverdue: process.env.NOTIFY_OVERDUE,
+    reminderThresholdHours: process.env.REMINDER_THRESHOLD_HOURS,
+    appUrl: process.env.NOTIFICATION_APP_URL
+  },
+  smtp: {
+    enabled: process.env.SMTP_ENABLED,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: process.env.SMTP_SECURE,
+    user: process.env.SMTP_USER,
+    password: process.env.SMTP_PASSWORD,
+    from: process.env.SMTP_FROM,
+    to: process.env.SMTP_TO
+  },
+  webhooks: {
+    enabled: process.env.WEBHOOK_ENABLED,
+    urls: process.env.WEBHOOK_URLS,
+    secret: process.env.WEBHOOK_SECRET
   }
 });
 
@@ -62,6 +130,22 @@ export function requireEmailConfig() {
   if (!config.email.enabled) return false;
   if (!config.email.host || !config.email.user || !config.email.password) {
     throw new Error("Email sync is enabled but IMAP_HOST, IMAP_USER, or IMAP_PASSWORD is missing");
+  }
+  return true;
+}
+
+export function requireSmtpConfig() {
+  if (!config.smtp.enabled) return false;
+  if (!config.smtp.host || !config.smtp.from || config.smtp.to.length === 0) {
+    throw new Error("SMTP notifications are enabled but SMTP_HOST, SMTP_FROM, or SMTP_TO is missing");
+  }
+  return true;
+}
+
+export function requireWebhookConfig() {
+  if (!config.webhooks.enabled) return false;
+  if (config.webhooks.urls.length === 0) {
+    throw new Error("Webhook notifications are enabled but WEBHOOK_URLS is missing");
   }
   return true;
 }

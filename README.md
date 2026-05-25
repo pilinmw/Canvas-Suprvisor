@@ -7,6 +7,7 @@ Canvas Supervisor is a small reminder hub for Canvas LMS and email deadlines. It
 - Syncs Canvas LMS upcoming events and todos.
 - Syncs email through IMAP and extracts likely deadlines from message text.
 - Refreshes automatically using a cron schedule.
+- Sends notifications through SMTP email or generic webhooks.
 - Shows a mobile-friendly task dashboard with priority, source, deadline, and status.
 - Exposes `GET /calendar.ics` so phone calendar apps can subscribe.
 - Lets you trigger a manual sync from the app.
@@ -65,6 +66,43 @@ Apple Calendar: Calendar app -> Calendars -> Add Calendar -> Add Subscription Ca
 Google Calendar: Other calendars -> From URL.
 
 Outlook: Add calendar -> Subscribe from web.
+
+## Notifications
+
+Notifications run after every scheduled or manual sync. Sent notification keys are stored in `data/tasks.json`, so the same reminder is not sent repeatedly.
+
+Enable the notification engine:
+
+```bash
+NOTIFICATIONS_ENABLED=true
+NOTIFY_NEW_TASKS=true
+NOTIFY_OVERDUE=true
+REMINDER_THRESHOLD_HOURS=24,6,1
+NOTIFICATION_APP_URL=http://localhost:5173
+```
+
+Email provider:
+
+```bash
+SMTP_ENABLED=true
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=you@example.com
+SMTP_PASSWORD=your-app-password
+SMTP_FROM="Canvas Supervisor <you@example.com>"
+SMTP_TO=you@example.com
+```
+
+Webhook provider:
+
+```bash
+WEBHOOK_ENABLED=true
+WEBHOOK_URLS=https://example.com/webhook/canvas-supervisor
+WEBHOOK_SECRET=shared-secret
+```
+
+The webhook payload contains an `events` array with the event type, title, message, deadline, remaining hours, and full task object. This is the integration point for n8n, Zapier, Make, Enterprise WeChat bots, ServerChan, PushPlus, or a dedicated Instagram/WeChat bridge.
 
 ## API
 
